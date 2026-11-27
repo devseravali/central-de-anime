@@ -16,6 +16,7 @@ node_modules/
 *.log
 **/report.xml
 backend/.prod-admin-nonces/
+backend/.prod-admin-tickets/
 
 # Testes e cobertura
 coverage/
