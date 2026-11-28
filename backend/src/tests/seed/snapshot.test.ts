@@ -30,5 +30,6 @@ describe('Snapshot de fontes aprovadas', () => {
     expect(snapshot('entidades/personagens.json')).toBe(approved.toString('utf8'));
     expect(JSON.parse(snapshot('entidades/personagens.json'))).toEqual(JSON.parse(approved.toString('utf8')));
     expect(() => snapshot('entidades/animes.json')).toThrow('nao capturada');
+    await expect(captureSources(['entidades/personagens.json'])).rejects.toThrow('SHA-256 diverge');
   });
 });
