@@ -1,19 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
-  APPROVED_MIGRATIONS, APPROVED_MIGRATION_SHA256, PRODUCTION_SEEDS, assertApprovedMigrationChecksum,
-  assertApprovedMigrationCommand, assertOnlyApprovedPending, assertProductionIdentity,
-  assertProductionMigrationPreflight, auditRecord, authorizeProductionAdmin, confirmationFor,
-  migrationOperation, seedOperation,
+  APPROVED_MIGRATIONS, APPROVED_MIGRATION_SHA256, PRODUCTION_SEEDS, SEED_TARGET_TABLES, SUPABASE_RESERVED_ROLES,
+  assertApprovedMigrationChecksum, assertApprovedMigrationCommand, assertExpectedEmptyTables,
+  assertNoUnexpectedConcurrentSessions, assertOnlyApprovedPending, assertOperatorAttestations,
+  assertBackupOrReconstructionConfirmed, assertProductionIdentity, assertProductionMigrationPreflight,
+  assertResidualRiskAcknowledged, auditRecord, authorizeProductionAdmin, BACKUP_CONFIRMATIONS, confirmationFor,
+  migrationOperation, OPERATOR_ATTESTATIONS, RISK_ACKNOWLEDGEMENTS, seedOperation, type ProductionSeed,
 } from '../../config/productionAdmin';
 import { prismaCliDatasource } from '../../config/environment';
 import { persistRecords } from '../../seed/utils/persistencia';
 import { consumeAuthorizationNonce, readUsedNonces } from '../../../scripts/prod-admin-common';
+import { captureMigrationSnapshot } from '../../config/migrationSnapshot';
 
 const MIGRATION = APPROVED_MIGRATIONS[0];
 const MIGRATION_SQL = readFileSync(new URL('../../../prisma/migrations/20261103220000_add_estacao_anime/migration.sql', import.meta.url));
+const snapshot = captureMigrationSnapshot(resolve('prisma', 'migrations'));
+const snapshotTicketFields = {
+  migrationNames: snapshot.migrations.map(item => item.name),
+  migrationBytesSha256: Object.fromEntries(snapshot.migrations.map(item => [item.name, item.sha256])),
+  lockSha256: createHash('sha256').update(snapshot.readLock()).digest('hex'),
+};
 const now = new Date('2030-01-01T12:00:00.000Z');
 const inMinutes = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
 
@@ -139,11 +149,14 @@ describe('migration SQL e ticket de preflight', () => {
       migration: MIGRATION,
       migrationSha256: APPROVED_MIGRATION_SHA256[MIGRATION],
       migrationsPath: resolve('migrations-snapshot'),
-      migrationNames: [MIGRATION],
+      ...snapshotTicketFields,
     };
     expect(assertProductionMigrationPreflight(ticket, token, process.pid, env)).toEqual(ticket);
     expect(() => assertProductionMigrationPreflight(ticket, token, process.pid + 1, env)).toThrow(/nao corresponde/);
     expect(() => assertProductionMigrationPreflight(ticket, 'b'.repeat(64), process.pid, env)).toThrow(/invalido/);
+    expect(() => assertProductionMigrationPreflight(
+      { ...ticket, migrationNames: [...ticket.migrationNames].reverse() }, token, process.pid, env,
+    )).toThrow(/nao corresponde/);
   });
 });
 
@@ -258,7 +271,7 @@ describe('prismaCliDatasource em producao', () => {
         migration: MIGRATION,
         migrationSha256: APPROVED_MIGRATION_SHA256[MIGRATION],
         migrationsPath,
-        migrationNames: [MIGRATION],
+        ...snapshotTicketFields,
       }));
 
       vi.stubEnv('APP_ENV', 'production');
@@ -269,6 +282,40 @@ describe('prismaCliDatasource em producao', () => {
       vi.stubEnv('PROD_ADMIN_PREFLIGHT_FILE', ticketFile);
       vi.stubEnv('PROD_ADMIN_PREFLIGHT_TOKEN', token);
       expect(() => prismaCliDatasource(['migrate', 'deploy'])).toThrow(/Snapshot de migrations diverge/);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(temporaryDirectory, { recursive: true, force: true });
+    }
+  });
+
+  it('rejeita mudanca dos bytes de uma migration anterior mesmo com hash LF preservado', () => {
+    const operation = migrationOperation(MIGRATION);
+    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+    const env = envFor(operation, { PROD_ADMIN_EXPIRES_AT: expiresAt });
+    const authorization = authorizeProductionAdmin(operation, env);
+    const temporaryDirectory = mkdtempSync(join(tmpdir(), 'prod-admin-bytes-test-'));
+    const migrationsPath = join(temporaryDirectory, 'migrations');
+    const ticketFile = join(temporaryDirectory, 'preflight.json');
+    const token = 'd'.repeat(64);
+    try {
+      cpSync(resolve('prisma', 'migrations'), migrationsPath, { recursive: true });
+      writeFileSync(ticketFile, JSON.stringify({
+        token, parentPid: process.ppid, operation, nonce: authorization.nonce, expiresAt,
+        migration: MIGRATION, migrationSha256: APPROVED_MIGRATION_SHA256[MIGRATION],
+        migrationsPath, ...snapshotTicketFields,
+      }));
+      const file = join(migrationsPath, snapshotTicketFields.migrationNames[0], 'migration.sql');
+      const original = readFileSync(file, 'utf8');
+      vi.stubEnv('APP_ENV', 'production');
+      vi.stubEnv('PROD_ADMIN_OPERATION', operation);
+      vi.stubEnv('PROD_ADMIN_CONFIRMATION', confirmationFor(operation));
+      vi.stubEnv('PROD_ADMIN_REASON', env.PROD_ADMIN_REASON);
+      vi.stubEnv('PROD_ADMIN_EXPIRES_AT', expiresAt);
+      vi.stubEnv('PROD_ADMIN_PREFLIGHT_FILE', ticketFile);
+      vi.stubEnv('PROD_ADMIN_PREFLIGHT_TOKEN', token);
+      expect(() => prismaCliDatasource(['migrate', 'deploy'])).toThrow(/PROD_ADMIN_RISK_ACK/);
+      writeFileSync(file, original.includes('\r\n') ? original.replace(/\r\n/g, '\n') : original.replace(/\n/g, '\r\n'));
+      expect(() => prismaCliDatasource(['migrate', 'deploy'])).toThrow(/Bytes do snapshot/);
     } finally {
       vi.unstubAllEnvs();
       rmSync(temporaryDirectory, { recursive: true, force: true });
@@ -290,5 +337,71 @@ describe('persistRecords insertOnly', () => {
       [{ id: 1, nome: 'json' }, { id: 2, nome: 'novo' }] as never, store)).rejects.toThrow(/conflito/);
     expect(update).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('PRODUCTION_SEEDS: integridade das dependencias declaradas', () => {
+  it('toda dependencia em requires referencia uma chave valida de PRODUCTION_SEEDS', () => {
+    for (const [seed, config] of Object.entries(PRODUCTION_SEEDS)) {
+      for (const dependency of config.requires) {
+        expect(Object.hasOwn(PRODUCTION_SEEDS, dependency), `${seed} requer dependencia inexistente: ${dependency}`).toBe(true);
+      }
+    }
+  });
+  it('toda chave de PRODUCTION_SEEDS possui tabela(s) de destino mapeada', () => {
+    for (const seed of Object.keys(PRODUCTION_SEEDS) as ProductionSeed[]) {
+      expect(SEED_TARGET_TABLES[seed]?.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('assertResidualRiskAcknowledged', () => {
+  it.each((['migrate', 'seed', 'sequences'] as const))('exige o texto exato do risco de %s', category => {
+    expect(() => assertResidualRiskAcknowledged(category, {})).toThrow('risco residual');
+    expect(assertResidualRiskAcknowledged(category, { PROD_ADMIN_RISK_ACK: RISK_ACKNOWLEDGEMENTS[category] })).toBe(RISK_ACKNOWLEDGEMENTS[category]);
+  });
+  it('nao aceita o texto de uma categoria diferente', () => {
+    expect(() => assertResidualRiskAcknowledged('migrate', { PROD_ADMIN_RISK_ACK: RISK_ACKNOWLEDGEMENTS.seed })).toThrow();
+  });
+});
+
+describe('assertBackupOrReconstructionConfirmed', () => {
+  it('aceita backup ou reconstrucao, rejeita qualquer outro texto', () => {
+    expect(assertBackupOrReconstructionConfirmed({ PROD_ADMIN_BACKUP_CONFIRMATION: BACKUP_CONFIRMATIONS.backup })).toBe('backup');
+    expect(assertBackupOrReconstructionConfirmed({ PROD_ADMIN_BACKUP_CONFIRMATION: BACKUP_CONFIRMATIONS.reconstruction })).toBe('reconstruction');
+    expect(() => assertBackupOrReconstructionConfirmed({})).toThrow();
+    expect(() => assertBackupOrReconstructionConfirmed({ PROD_ADMIN_BACKUP_CONFIRMATION: 'outro' })).toThrow();
+  });
+});
+
+describe('assertOperatorAttestations', () => {
+  it('exige as duas atestacoes exatas do operador', () => {
+    expect(() => assertOperatorAttestations({})).toThrow('PROD_SEQUENCE_RENDER_NOT_CONNECTED');
+    expect(() => assertOperatorAttestations({ PROD_SEQUENCE_RENDER_NOT_CONNECTED: OPERATOR_ATTESTATIONS.renderNotConnected }))
+      .toThrow('PROD_SEQUENCE_NO_APP_CLIENTS');
+    expect(() => assertOperatorAttestations({
+      PROD_SEQUENCE_RENDER_NOT_CONNECTED: OPERATOR_ATTESTATIONS.renderNotConnected,
+      PROD_SEQUENCE_NO_APP_CLIENTS: OPERATOR_ATTESTATIONS.noApplicationClients,
+    })).not.toThrow();
+  });
+});
+
+describe('assertExpectedEmptyTables', () => {
+  it('bloqueia tabela fora da cadeia de dependencias com dados, preserva tabelas ja seedadas', () => {
+    expect(() => assertExpectedEmptyTables({ Usuario: '1', Anime: '0' }, 'animes')).toThrow('Usuario');
+    expect(() => assertExpectedEmptyTables({ Status: '7', Estudio: '0' }, 'animes')).not.toThrow();
+    expect(() => assertExpectedEmptyTables({ Anime: '5' }, 'episodios')).not.toThrow();
+    expect(() => assertExpectedEmptyTables({ Usuario: 0 }, 'status')).not.toThrow();
+  });
+});
+
+describe('assertNoUnexpectedConcurrentSessions', () => {
+  it('permite somente roles internos do Supabase, bloqueia qualquer outro', () => {
+    expect(() => assertNoUnexpectedConcurrentSessions(
+      SUPABASE_RESERVED_ROLES.map(usename => ({ pid: 1, usename, state: 'idle' })),
+    )).not.toThrow();
+    expect(() => assertNoUnexpectedConcurrentSessions([{ pid: 99, usename: 'postgres', state: 'active' }]))
+      .toThrow(/pid=99/);
+    expect(() => assertNoUnexpectedConcurrentSessions([{ pid: 1, usename: null, state: null }])).toThrow();
   });
 });

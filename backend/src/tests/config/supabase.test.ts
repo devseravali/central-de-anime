@@ -39,10 +39,10 @@ describe('Supabase: identidade de destino explicita', () => {
   it('falha de leitura de auditoria bloqueia sem imprimir caminho interno', () => {
     expect(() => readUsedNonces(resolve(import.meta.dirname))).toThrow('Falha ao ler auditoria');
   });
-  it('runner bloqueado nao inicia Prisma, abre conexao ou consome nonce', () => {
+  it('runner supervisionado documenta a limitacao de identidade do Schema Engine antes de prosseguir', () => {
     const source = readFileSync(resolve(import.meta.dirname, '../../../scripts/prod-migrate.ts'), 'utf8');
-    expect(source).not.toMatch(/spawnSync|consumeAuthorizationNonce|openReadOnlyClient/);
-    expect(source).toContain('identidade da sessao efetiva');
-    expect(source).toContain('backup restauravel');
+    expect(source).toContain('assertResidualRiskAcknowledged');
+    expect(source).toContain('assertBackupOrReconstructionConfirmed');
+    expect(source).toContain('Schema Engine');
   });
 });
