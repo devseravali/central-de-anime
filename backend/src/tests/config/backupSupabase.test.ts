@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, readdirSync, rmSync, writeSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -166,6 +166,21 @@ describe('origem remota exclusivamente Supabase administrativo/TLS', () => {
     expect(output.error).not.toHaveBeenCalled();
     expect(JSON.stringify(output.info.mock.calls)).not.toContain(project);
     expect(f.session.end).toHaveBeenCalledOnce();
+  });
+  it('propaga CA raiz absoluta ao cliente pg e as ferramentas libpq', async () => {
+    const caPath = join(directory(), 'supabase-root.crt');
+    writeFileSync(caPath, 'test-root-certificate');
+    const connectionUrl = `${url()}&sslrootcert=${encodeURIComponent(caPath)}`;
+    const f = offline();
+    const load = loader({ ...values(), DATABASE_URL_UNPOOLED: connectionUrl });
+    const output = { info: vi.fn(), error: vi.fn() };
+
+    expect(await runBackup(environment(), [], f.deps, output, load)).toBe(0);
+    expect(f.client).toHaveBeenCalledWith(expect.objectContaining({
+      ssl: expect.objectContaining({ rejectUnauthorized: true, ca: 'test-root-certificate' }),
+    }));
+    const command = f.execute.mock.calls.find(([item]) => item.outputFd !== undefined)![0];
+    expect(command.env.PGSSLROOTCERT).toBe(caPath);
   });
   it('falha na verificacao TLS da sessao impede dump', async () => {
     const f = offline();

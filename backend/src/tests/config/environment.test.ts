@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resolve } from 'node:path';
 import {
   assertAdministrativeWrite, loadEnvironment, resolveEnvironment, selectEnvironment,
   validateDatabaseUrls, type AppEnvironment, type EnvironmentValues,
@@ -105,6 +106,17 @@ describe('Selecao explicita de ambiente', () => {
     expect(() => validateDatabaseUrls('production', {
       ...prodValues(), DATABASE_URL: prodValues().DATABASE_URL?.replace('?sslmode=verify-full', ''),
     })).toThrow('TLS');
+  });
+
+  it('aceita CA raiz absoluta sem enfraquecer a verificacao TLS', () => {
+    const rootCert = encodeURIComponent(resolve('supabase-root.crt'));
+    const values = prodValues();
+    values.DATABASE_URL = `${values.DATABASE_URL}&sslrootcert=${rootCert}`;
+    values.DATABASE_URL_UNPOOLED = `${values.DATABASE_URL_UNPOOLED}&sslrootcert=${rootCert}`;
+    expect(() => validateDatabaseUrls('production', values)).not.toThrow();
+    expect(() => validateDatabaseUrls('production', {
+      ...values, DATABASE_URL: `${prodValues().DATABASE_URL}&sslrootcert=relative.crt`,
+    })).toThrow('caminho absoluto');
   });
 
   it('producao local e somente leitura; runtime Render nao libera administracao', () => {
