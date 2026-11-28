@@ -48,6 +48,24 @@ describe('Seeds: contratos das fontes e transformacoes', () => {
     expect(report.avisos.filter(message => message.includes('conflito de status'))).toHaveLength(17);
   }, 30000);
 
+  it('prevalida as 16 fontes somente pelo snapshot fornecido', async () => {
+    const snapshot = await captureSources(allSeedSources);
+    const readSnapshot = vi.fn(snapshot);
+    const report = await validateInputs(undefined, readSnapshot);
+    expect(report.validos).toBe(7521);
+    expect(new Set(readSnapshot.mock.calls.map(([relative]) => relative))).toEqual(new Set(allSeedSources));
+  }, 30000);
+
+  it('nao permite snapshot de pre-validacao substituir o contexto de validation', async () => {
+    vi.stubEnv('APP_ENV', 'validation');
+    try {
+      await expect(readRows('entidades/animes.json', anime, newReport('Animes'), undefined, () => '[]'))
+        .rejects.toThrow('snapshot validado obrigatorio');
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('valida todos os episodios e preserva as temporadas originais, inclusive zero', async () => {
     const report = newReport('Episodios');
     const rows = await readRows('entidades/episodios.json', episodio, report);
