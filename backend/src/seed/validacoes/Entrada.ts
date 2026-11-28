@@ -6,13 +6,14 @@ import { assertReferences } from './referencias';
 import * as schemas from './schemas';
 import { resolveImagePath } from '../utils/imagens';
 import type { SeedContext } from '../config/context';
+import type { SourceSnapshot } from '../utils/fontes';
 
-export async function validateInputs(context?: SeedContext): Promise<SeedReport> {
+export async function validateInputs(context?: SeedContext, source?: SourceSnapshot): Promise<SeedReport> {
   const report = newReport('Entrada');
   const read = async <S extends z.ZodType>(file: string, schema: S) => {
     const fileReport = newReport(file);
     try {
-      return await readRows(file, schema, fileReport, context);
+      return await readRows(file, schema, fileReport, context, source);
     } finally {
       report.lidos += fileReport.lidos;
       report.validos += fileReport.validos;
