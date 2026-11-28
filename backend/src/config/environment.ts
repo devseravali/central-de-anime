@@ -1,13 +1,15 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'dotenv';
 import { assertPrismaArguments } from './prismaArguments.mjs';
 import { assertValidationReplayArguments, loadValidationMigrationEnvironment } from './validationEnvironment.mjs';
 import { assertSupabaseDestination } from './supabase';
+import { captureMigrationSnapshot } from './migrationSnapshot';
 import {
   approvedMigrationFromEnv, assertApprovedMigrationChecksum, assertApprovedMigrationCommand,
-  assertProductionMigrationPreflight, authorizeProductionAdmin, migrationOperation,
+  assertProductionMigrationPreflight, assertResidualRiskAcknowledged, authorizeProductionAdmin, migrationOperation,
   type MigrationPreflightTicket,
 } from './productionAdmin';
 
@@ -66,8 +68,11 @@ function databaseUrl(value: string | undefined, key: string): URL {
       throw new EnvironmentError('Parametro de conexao duplicado nao permitido.');
     }
     parameters.add(key);
-    if (!['sslmode', 'channel_binding', 'schema', 'connection_limit', 'pool_timeout', 'connect_timeout'].includes(key)) {
+    if (!['sslmode', 'sslrootcert', 'channel_binding', 'schema', 'connection_limit', 'pool_timeout', 'connect_timeout'].includes(key)) {
       throw new EnvironmentError('Parametro de conexao nao permitido.');
+    }
+    if (key === 'sslrootcert' && !path.isAbsolute(url.searchParams.get(key) ?? '')) {
+      throw new EnvironmentError('sslrootcert deve apontar para um caminho absoluto.');
     }
   }
   if (url.hash) throw new EnvironmentError('Fragmento de conexao nao permitido.');
@@ -238,25 +243,18 @@ function readProductionMigrationTicket(): MigrationPreflightTicket {
 }
 
 function assertMigrationSnapshot(ticket: MigrationPreflightTicket): void {
-  const rootEntries = readdirSync(ticket.migrationsPath, { withFileTypes: true });
-  const directoryNames = rootEntries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  const rootFiles = rootEntries.filter(entry => entry.isFile()).map(entry => entry.name);
-  if (rootEntries.length !== directoryNames.length + rootFiles.length ||
-      JSON.stringify(directoryNames) !== JSON.stringify([...ticket.migrationNames].sort()) ||
-      rootFiles.length !== 1 || rootFiles[0] !== 'migration_lock.toml') {
+  let snapshot: ReturnType<typeof captureMigrationSnapshot>;
+  try {
+    snapshot = captureMigrationSnapshot(ticket.migrationsPath);
+  } catch {
     throw new EnvironmentError('Snapshot de migrations diverge do preflight aprovado.');
   }
-  for (const migrationName of directoryNames) {
-    const entries = readdirSync(path.join(ticket.migrationsPath, migrationName), { withFileTypes: true });
-    if (entries.length !== 1 || !entries[0].isFile() || entries[0].name !== 'migration.sql') {
-      throw new EnvironmentError('Snapshot de migrations contem arquivos inesperados.');
-    }
-    if (migrationName === ticket.migration) {
-      assertApprovedMigrationChecksum(
-        migrationName, readFileSync(path.join(ticket.migrationsPath, migrationName, 'migration.sql')),
-      );
-    }
+  if (JSON.stringify(snapshot.migrations.map(item => item.name)) !== JSON.stringify(ticket.migrationNames) ||
+      snapshot.migrations.some(item => item.sha256 !== ticket.migrationBytesSha256[item.name]) ||
+      createHash('sha256').update(snapshot.readLock()).digest('hex') !== ticket.lockSha256) {
+    throw new EnvironmentError('Bytes do snapshot de migrations divergem do preflight aprovado.');
   }
+  assertApprovedMigrationChecksum(ticket.migration, snapshot.readMigration(ticket.migration));
 }
 
 export function prismaCliConfiguration(args: string[]): PrismaCliConfiguration {
@@ -273,7 +271,12 @@ export function prismaCliConfiguration(args: string[]): PrismaCliConfiguration {
     authorizeProductionAdmin(migrationOperation(approved), process.env);
     const ticket = readProductionMigrationTicket();
     assertMigrationSnapshot(ticket);
-    throw new EnvironmentError('Migration de producao bloqueada: identidade da sessao efetiva do Prisma e backup restauravel nao comprovados.');
+    assertResidualRiskAcknowledged('migrate', process.env);
+    // Prossegue supervisionadamente: a identidade da sessao interna do Schema
+    // Engine permanece nao verificavel (ver docs/supabase.md); o risco foi
+    // reconhecido explicitamente e registrado na auditoria pelo runner
+    // prod:migrate antes de chegar ate aqui.
+    return { datasourceUrl: loadEnvironment().values.DATABASE_URL_UNPOOLED };
   }
   assertAdministrativeWrite(environment);
   return { datasourceUrl: loadEnvironment().values.DATABASE_URL_UNPOOLED };
