@@ -4,12 +4,14 @@ import { z } from 'zod';
 import { dataRoot } from './caminhos';
 import { SeedInputError, type SeedReport } from './relatorio';
 import { assertSeedContext, type SeedContext } from '../config/context';
+import type { SourceSnapshot } from './fontes';
 
 export async function readRows<S extends z.ZodType>(
   relative: string,
   schema: S,
   report: SeedReport,
   context?: SeedContext,
+  source?: SourceSnapshot,
 ): Promise<z.output<S>[]> {
   let value: unknown;
   try {
@@ -19,6 +21,9 @@ export async function readRows<S extends z.ZodType>(
       }
       assertSeedContext(context);
       value = JSON.parse(context.source(relative));
+    } else if (source) {
+      if (context) throw new SeedInputError('Snapshot de pre-validacao nao pode substituir o contexto de persistencia.');
+      value = JSON.parse(source(relative));
     } else {
       value = JSON.parse(await readFile(path.join(dataRoot, relative), 'utf8'));
     }

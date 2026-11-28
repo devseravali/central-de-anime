@@ -21,3 +21,12 @@ export const modules = [
   AnimeGenero, AnimePersonagem, AnimePlataforma, AnimeTag,
   AnimeStatus,
 ];
+
+// Mapa nominal usado apenas pelos runners administrativos de producao, que
+// executam um seed por vez na ordem de dependencia aprovada em PRODUCTION_SEEDS.
+export const namedModules = {
+  status: Status, generos: Generos, estudios: Estudios, plataformas: Plataformas, tags: Tags,
+  franquias: Franquias, capas: Capas, estacoes: Estacoes, animes: Animes, personagens: Personagens,
+  episodios: Episodios, 'anime-genero': AnimeGenero, 'anime-personagem': AnimePersonagem,
+  'anime-plataforma': AnimePlataforma, 'anime-tag': AnimeTag,
+} as const;
