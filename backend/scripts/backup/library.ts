@@ -49,6 +49,7 @@ export interface Connection {
   user: string;
   password: string;
   supabase?: true;
+  sslrootcert?: string;
 }
 /** No DNS, sockets or subprocesses: validation only. Remote access is source-only. */
 export function supabaseConnectionFromUrl(value: string, values: SupabaseDestination): Connection {
@@ -63,6 +64,7 @@ export function supabaseConnectionFromUrl(value: string, values: SupabaseDestina
       // Only neutral ORM hints and strict transport settings; never libpq redirects.
       if (!(
         (key === 'sslmode' && parameter === 'verify-full') ||
+        (key === 'sslrootcert' && isAbsolute(parameter)) ||
         (key === 'channel_binding' && parameter === 'require') ||
         (key === 'schema' && parameter === 'public') ||
         (['connection_limit', 'pool_timeout', 'connect_timeout'].includes(key) && /^[1-9]\d{0,3}$/.test(parameter))
@@ -70,10 +72,12 @@ export function supabaseConnectionFromUrl(value: string, values: SupabaseDestina
     }
     assertSupabaseDestination(url, values, true);
     const password = decodeURIComponent(url.password);
+    const sslrootcert = url.searchParams.get('sslrootcert') ?? undefined;
     if (!password || /[\u0000-\u001f\u007f]/.test(password)) fail('configuration');
     return {
       host: url.hostname, port: Number(url.port || '5432'), database: 'postgres',
       user: decodeURIComponent(url.username), password, supabase: true,
+      ...(sslrootcert ? { sslrootcert } : {}),
     };
   } catch { return fail('configuration'); }
 }
@@ -190,7 +194,9 @@ export function childEnvironment(connection?: Connection, readOnly = false): Nod
     PGHOST: connection.host, PGPORT: String(connection.port), PGDATABASE: connection.database,
     PGUSER: connection.user, PGPASSWORD: connection.password,
     PGSSLMODE: connection.supabase ? 'verify-full' : 'disable',
-    ...(connection.supabase ? { PGSSLROOTCERT: 'system', PGCHANNELBINDING: 'require' } : {}),
+    ...(connection.supabase ? {
+      PGSSLROOTCERT: connection.sslrootcert ?? 'system', PGCHANNELBINDING: 'require',
+    } : {}),
     PGOPTIONS: `-c statement_timeout=600000 -c lock_timeout=5000 -c row_security=off${readOnly ? ' -c default_transaction_read_only=on' : ''}`,
   });
   return env;
@@ -227,7 +233,10 @@ function clientConfig(connection: Connection, readOnly: boolean): ClientConfig {
   return {
     host: connection.host, port: connection.port, database: connection.database,
     user: connection.user, password: connection.password,
-    ssl: connection.supabase ? { rejectUnauthorized: true, servername: connection.host } : false,
+    ssl: connection.supabase ? {
+      rejectUnauthorized: true, servername: connection.host,
+      ...(connection.sslrootcert ? { ca: readFileSync(connection.sslrootcert, 'utf8') } : {}),
+    } : false,
     ...(connection.supabase ? { enableChannelBinding: true } : {}),
     connectionTimeoutMillis: 5000, query_timeout: 610000,
     application_name: 'central-de-anime-backup-restore',
