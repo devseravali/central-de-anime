@@ -58,10 +58,18 @@ export function consumeAuthorizationNonce(auth: AdminAuthorization, directory = 
   }
 }
 
-export function writeAudit(auth: AdminAuthorization, hostname: string, result: AuditRecord['result'], detail?: string): void {
+export function writeAudit(
+  auth: AdminAuthorization,
+  hostname: string,
+  result: AuditRecord['result'],
+  detail?: string,
+  now?: Date,
+  riskAcknowledged?: AuditRecord['riskAcknowledged'],
+  backupMode?: AuditRecord['backupMode'],
+): void {
   const descriptor = openSync(AUDIT_FILE, 'a', 0o600);
   try {
-    writeSync(descriptor, `${JSON.stringify(auditRecord(auth, hostname, result, detail))}\n`);
+    writeSync(descriptor, `${JSON.stringify(auditRecord(auth, hostname, result, detail, now, riskAcknowledged, backupMode))}\n`);
     fsyncSync(descriptor);
   } finally {
     closeSync(descriptor);
