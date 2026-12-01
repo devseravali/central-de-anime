@@ -315,6 +315,31 @@ describe('Rotas de usuário', () => {
     expect(usuarioServiceMocks.updateProfile).not.toHaveBeenCalled();
   });
 
+  it.each(['/usuario/me', '/usuario/1'])(
+    'deve validar senha nova no endpoint %s',
+    async (path) => {
+      const shortPassword = await request(app)
+        .put(path)
+        .set('Authorization', 'Bearer user-1-token')
+        .send({ senha: '12345678901' });
+
+      expect(shortPassword.status).toBe(400);
+      expect(usuarioServiceMocks.updateProfile).not.toHaveBeenCalled();
+
+      usuarioServiceMocks.updateProfile.mockResolvedValueOnce({ id: 1 });
+      const validPassword = await request(app)
+        .put(path)
+        .set('Authorization', 'Bearer user-1-token')
+        .send({ senha: '123456789012' });
+
+      expect(validPassword.status).toBe(200);
+      expect(usuarioServiceMocks.updateProfile).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ senha: '123456789012' }),
+      );
+    },
+  );
+
   it('deve impedir que usuário comum altere o status pelo endpoint de id', async () => {
     const response = await request(app)
       .put('/usuario/1')

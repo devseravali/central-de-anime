@@ -32,6 +32,18 @@ describe('Rotas de autenticação', () => {
     expect(authServiceMocks.register).not.toHaveBeenCalled();
   });
 
+  it.each(['12345678901', '\u{1F600}'.repeat(6)])(
+    'deve rejeitar senha com menos de 12 caracteres no cadastro',
+    async (senha) => {
+      const response = await request(app)
+        .post('/auth/register')
+        .send({ nome: 'Luffy', email: 'luffy@teste.com', senha });
+
+      expect(response.status).toBe(400);
+      expect(authServiceMocks.register).not.toHaveBeenCalled();
+    },
+  );
+
   it('deve registrar usuário com payload válido', async () => {
     authServiceMocks.register.mockResolvedValueOnce({
       id: 1,
@@ -44,11 +56,11 @@ describe('Rotas de autenticação', () => {
 
     const response = await request(app)
       .post('/auth/register')
-      .send({ nome: 'Luffy', email: 'luffy@teste.com', senha: 'senhaforte' });
+      .send({ nome: 'Luffy', email: 'luffy@teste.com', senha: 'senhaForte12' });
 
     expect(response.status).toBe(201);
     expect(response.body.email).toBe('luffy@teste.com');
-    expect(authServiceMocks.register).toHaveBeenCalledWith('Luffy', 'luffy@teste.com', 'senhaforte');
+    expect(authServiceMocks.register).toHaveBeenCalledWith('Luffy', 'luffy@teste.com', 'senhaForte12');
   });
 
   it('deve rejeitar login com credenciais inválidas sem expor detalhes internos', async () => {
@@ -79,9 +91,11 @@ describe('Rotas de autenticação', () => {
 
     const response = await request(app)
       .post('/auth/login')
-      .send({ email: 'luffy@teste.com', senha: 'senhaforte', dispositivo: 'Chrome' });
+      .send({ email: 'luffy@teste.com', senha: '123456', dispositivo: 'Chrome' });
 
     expect(response.status).toBe(200);
+    expect(authServiceMocks.login.mock.calls[0].slice(0, 2))
+      .toEqual(['luffy@teste.com', '123456']);
     expect(response.body.accessToken).toBe('access-token-valido');
     expect(response.body.refreshToken).toBeUndefined();
     expect(response.headers['set-cookie']).toBeDefined();
@@ -197,6 +211,15 @@ describe('Rotas de autenticação', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.message).toBe('Dados de entrada inválidos');
+    expect(authServiceMocks.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('deve rejeitar senha de 11 caracteres na redefinição', async () => {
+    const response = await request(app)
+      .post('/auth/reset-password')
+      .send({ token: 'jwt-reset', novaSenha: '12345678901' });
+
+    expect(response.status).toBe(400);
     expect(authServiceMocks.resetPassword).not.toHaveBeenCalled();
   });
 

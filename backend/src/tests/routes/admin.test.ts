@@ -42,22 +42,6 @@ vi.mock('../../middlewares/authMiddleware', () => ({
   },
 }));
 
-vi.mock('../../middlewares/adminMiddleware', () => ({
-  adminMiddleware: (req: { user?: UsuarioAutenticado }, res: { status: (code: number) => { json: (body: unknown) => unknown } }, next: () => void) => {
-    if (!req.user) {
-      res.status(401).json({ message: 'Usuário não autenticado' });
-      return;
-    }
-
-    if (req.user.role !== 'ADMIN') {
-      res.status(403).json({ message: 'Acesso negado: privilégios de administrador necessários' });
-      return;
-    }
-
-    next();
-  },
-}));
-
 import app from '../../app';
 
 describe('Rotas administrativas', () => {
@@ -102,6 +86,38 @@ describe('Rotas administrativas', () => {
 
     expect(response.status).toBe(200);
     expect(usuarioServiceMocks.updateProfile).toHaveBeenCalledWith(2, { status: 'banido' });
+  });
+
+  it('deve exigir autenticação para promover usuário', async () => {
+    const response = await request(app)
+      .post('/users/2/promote')
+      .send({ nivel: 'moderador' });
+
+    expect(response.status).toBe(401);
+    expect(usuarioServiceMocks.promoteToAdmin).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 2])('deve impedir usuário comum de promover o usuário %i', async (id) => {
+    const response = await request(app)
+      .post(`/users/${id}/promote`)
+      .set('Authorization', 'Bearer user-token')
+      .send({ nivel: 'owner' });
+
+    expect(response.status).toBe(403);
+    expect(usuarioServiceMocks.promoteToAdmin).not.toHaveBeenCalled();
+  });
+
+  it('deve permitir que administrador promova usuário', async () => {
+    usuarioServiceMocks.promoteToAdmin.mockResolvedValueOnce(undefined);
+
+    const response = await request(app)
+      .post('/users/2/promote')
+      .set('Authorization', 'Bearer admin-token')
+      .send({ nivel: 'moderador' });
+
+    expect(response.status).toBe(200);
+    expect(usuarioServiceMocks.promoteToAdmin).toHaveBeenCalledOnce();
+    expect(usuarioServiceMocks.promoteToAdmin).toHaveBeenCalledWith(2, 'moderador');
   });
 
   it('deve rejeitar id inválido antes de chamar o service', async () => {
