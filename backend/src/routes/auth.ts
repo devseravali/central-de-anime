@@ -43,7 +43,8 @@ const AuthRouter = Router();
  *               senha:
  *                 type: string
  *                 format: password
- *                 example: Senha@123
+ *                 minLength: 12
+ *                 example: SenhaForte@123
  *     responses:
  *       201:
  *         description: Usuário registrado com sucesso
@@ -196,6 +197,7 @@ AuthRouter.post(
  *               novaSenha:
  *                 type: string
  *                 format: password
+ *                 minLength: 12
  *                 example: NovaSenha@123
  *     responses:
  *       200:

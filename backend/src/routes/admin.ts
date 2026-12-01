@@ -150,6 +150,7 @@ AdminRouter.post(
   '/users/:id/promote',
   authMiddleware,
   validationMiddleware({ params: idParamSchema }),
+  adminMiddleware,
   adminController.promoteUser,
 );
 

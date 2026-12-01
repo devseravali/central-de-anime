@@ -5,6 +5,7 @@ import { authMiddleware } from '../middlewares/authMiddleware';
 import { adminMiddleware } from '../middlewares/adminMiddleware';
 import { usuarioController } from '../controllers/usuarioController';
 import { usuarioService } from '../services/usuarioService';
+import { newPasswordSchema } from '../schemas/common/password.schema';
 
 const UsuarioRouter = Router();
 
@@ -34,6 +35,11 @@ async function handleUpdateProfile(
   const allowedFields = ['nome', 'email', 'senha', 'avatar'];
 
   if (!hasOnlyAllowedFields(body, allowedFields)) {
+    res.status(400).json({ message: 'Dados de entrada inválidos' });
+    return;
+  }
+
+  if (body.senha !== undefined && !newPasswordSchema.safeParse(body.senha).success) {
     res.status(400).json({ message: 'Dados de entrada inválidos' });
     return;
   }
