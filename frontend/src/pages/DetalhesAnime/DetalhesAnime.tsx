@@ -282,7 +282,7 @@ export const DetalhesAnime = () => {
                                 key={String(p.id ?? p.nome)}
                                 id={p.id}
                                 nome={String(p.nome ?? 'Personagem')}
-                                imagem={String(p.imagem ?? '/placeholder/personagem.png')}
+                                imagem={p.imagem ?? undefined}
                                 personagem={p}
                             />
                         ))}

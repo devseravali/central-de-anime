@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { authService } from '../../../services/auth.service';
 import { setAccessToken } from '../../../services/api';
 import { getSafeAuthErrorMessage } from '../../../utils/authErrorMessage';
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '../../../utils/password';
 import {
     AuthPage,
     AuthShell,
@@ -182,8 +183,8 @@ export const AuthForm = ({ mode }: AuthFormProps) => {
             return 'Senha é obrigatória.';
         }
 
-        if (!isLogin && senha.trim().length < 6) {
-            return 'A senha deve ter pelo menos 6 caracteres.';
+        if (!isLogin && !hasMinimumNewPasswordLength(senha)) {
+            return `A senha deve ter pelo menos ${MIN_NEW_PASSWORD_LENGTH} caracteres.`;
         }
 
         if (!isLogin && senha !== confirmarSenha) {
