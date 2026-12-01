@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { newPasswordSchema } from '../common/password.schema';
 
 export const registerSchema = z.object({
     nome: z.string().trim().min(1),
     email: z.string().trim().email(),
-    senha: z.string().min(6),
+    senha: newPasswordSchema,
 });
 
 export const loginSchema = z.object({
@@ -21,7 +22,7 @@ export const forgotPasswordSchema = z.object({
 
 export const resetPasswordSchema = z.object({
     token: z.string().min(1),
-    novaSenha: z.string().min(6),
+    novaSenha: newPasswordSchema,
 }).strict();
 
 export const logoutSchema = z.object({
