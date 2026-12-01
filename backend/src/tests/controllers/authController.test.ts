@@ -145,7 +145,7 @@ describe('authController', () => {
 
     expect(status).toHaveBeenCalledWith(400);
     expect(json).toHaveBeenCalledWith({
-      message: 'Token e nova senha com no mínimo 6 caracteres são obrigatórios',
+      message: 'Token e nova senha com no mínimo 12 caracteres são obrigatórios',
     });
   });
 

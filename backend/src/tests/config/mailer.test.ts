@@ -102,6 +102,7 @@ describe('Configuração: mailer', () => {
       })
     );
     expect(createTransportMock.mock.calls[0][0]).not.toHaveProperty('tls');
+    expect(createTransportMock.mock.calls[0][0]).not.toHaveProperty('requireTLS');
 
     const opcoesEmail: nodemailer.SendMailOptions = {
       from: 'remetente@teste.com',
@@ -140,8 +141,29 @@ describe('Configuração: mailer', () => {
       expect.objectContaining({
         port: 587,
         secure: false,
+        requireTLS: true,
       })
     );
     expect(createTransportMock.mock.calls[0][0]).not.toHaveProperty('tls');
+  });
+
+  it('exige STARTTLS em uma porta SMTP alternativa', async () => {
+    process.env.SMTP_HOST = 'smtp.teste.com';
+    process.env.SMTP_PORT = '2525';
+    process.env.SMTP_USER = 'usuario_smtp';
+    process.env.SMTP_PASS = 'senha_smtp';
+
+    const createTransportMock = vi.fn().mockReturnValue({ sendMail: vi.fn() });
+    vi.doMock('nodemailer', () => ({
+      default: { createTransport: createTransportMock },
+      createTransport: createTransportMock,
+    }));
+
+    const { getTransporter } = await import('../../config/mailer');
+    getTransporter();
+
+    expect(createTransportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ port: 2525, secure: false, requireTLS: true }),
+    );
   });
 });
