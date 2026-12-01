@@ -18,6 +18,7 @@ export function getTransporter() {
         host: SMTP_HOST,
         port: SMTP_PORT,
         secure: SMTP_PORT === 465,
+        ...(SMTP_PORT === 465 ? {} : { requireTLS: true }),
         authMethod: 'LOGIN',
         auth: {
             user: SMTP_USER,

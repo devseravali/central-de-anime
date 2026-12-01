@@ -1,6 +1,7 @@
 import { Request, Response, CookieOptions } from 'express';
 import { authService } from '../services/authService';
 import { InvalidRefreshCookieError, readRefreshCookie } from './refreshCookie';
+import { MIN_NEW_PASSWORD_LENGTH, newPasswordSchema } from '../schemas/common/password.schema';
 
 const getRefreshCookieOptions = (includeMaxAge = true): CookieOptions => ({
     httpOnly: true,
@@ -181,11 +182,10 @@ export const authController = {
         if (
             typeof token !== 'string' ||
             !token ||
-            typeof novaSenha !== 'string' ||
-            novaSenha.length < 6
+            !newPasswordSchema.safeParse(novaSenha).success
         ) {
             res.status(400).json({
-                message: 'Token e nova senha com no mínimo 6 caracteres são obrigatórios',
+                message: `Token e nova senha com no mínimo ${MIN_NEW_PASSWORD_LENGTH} caracteres são obrigatórios`,
             });
             return;
         }
