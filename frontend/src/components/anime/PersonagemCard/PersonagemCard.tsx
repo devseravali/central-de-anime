@@ -1,6 +1,9 @@
 import React from "react";
 import { Link } from 'react-router-dom';
 import type { PersonagemHookData } from "../../../types/Personagem";
+import placeholder from '../../../assets/placeholder.jpg';
+import { applyImageFallback } from '../../../utils/imageFallback';
+import { resolveApiMediaUrl } from '../../../utils/mediaUrl';
 import { PersonagemCardContainer, PersonagemImage, FigurePersonagem, PersonagemCaption, PersonagemName, PersonagemRole } from "./PersonagemCardStyle";
     
 type PersonagemCardProps = {
@@ -22,21 +25,18 @@ export const PersonagemCard: React.FC<PersonagemCardProps> = ({
   onClick,
   urlBase,
 }) => {
-  const urlBaseProp = urlBase;
-
   const backendOrigin = React.useMemo(() => {
+    if (!urlBase) return undefined;
     try {
-      return new URL(urlBaseProp ?? "http://localhost:3000/personagens/").origin;
+      return new URL(urlBase).origin;
     } catch {
-      return "http://localhost:3000";
+      return undefined;
     }
-  }, [urlBaseProp]);
+  }, [urlBase]);
 
   const normalizeImageSrc = (value?: string | null) => {
-    if (!value) return null;
-    if (/^https?:\/\//i.test(value)) return value;
-    const normalizedPath = value.startsWith("/") ? value : `/${value}`;
-    return `${backendOrigin}${normalizedPath}`;
+    const image = value?.trim();
+    return image ? resolveApiMediaUrl(image, backendOrigin) : null;
   };
 
   const dataNome = personagem?.nome ? String(personagem.nome) : null;
@@ -52,12 +52,16 @@ export const PersonagemCard: React.FC<PersonagemCardProps> = ({
   const displayImagem =
     normalizeImageSrc(dataImagem) ??
     normalizeImageSrc(imagem) ??
-    "/placeholder/personagem.png";
+    placeholder;
 
   const content = (
     <>
       <FigurePersonagem>
-        <PersonagemImage src={displayImagem} alt={`Imagem de ${displayNome}`} />
+        <PersonagemImage
+          src={displayImagem}
+          alt={`Imagem de ${displayNome}`}
+          onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
+        />
 
         <PersonagemCaption>
           <PersonagemName>{displayNome}</PersonagemName>
