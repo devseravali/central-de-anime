@@ -1,7 +1,8 @@
 import { getApiBaseUrl } from './apiUrl';
 
 export function resolveApiMediaUrl(
-  value: string | null | undefined
+  value: string | null | undefined,
+  baseUrl = getApiBaseUrl(),
 ): string | null {
   if (!value) {
     return null;
@@ -16,5 +17,5 @@ export function resolveApiMediaUrl(
     .replace(/^(?:\.\.\/)+/, '')
     .replace(/^\/+/, '');
 
-  return `${getApiBaseUrl()}/${normalizedPath}`.replace(/\\/g, '/');
+  return `${baseUrl.replace(/\/+$/, '')}/${normalizedPath}`.replace(/\\/g, '/');
 }
