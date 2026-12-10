@@ -209,12 +209,19 @@ describe('frontend authentication flows', () => {
       target: { value: 'pessoa@example.test' },
     });
     fireEvent.change(screen.getByPlaceholderText('Digite sua senha'), {
-      target: { value: 'abc' },
+      target: { value: '12345678901' },
     });
     fireEvent.click(submit);
     expect(
-      screen.getByText('A senha deve ter pelo menos 6 caracteres.'),
+      screen.getByText('A senha deve ter pelo menos 12 caracteres.'),
     ).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('Digite sua senha'), {
+      target: { value: '\u{1F600}'.repeat(6) },
+    });
+    fireEvent.click(submit);
+    expect(screen.getByText('A senha deve ter pelo menos 12 caracteres.')).toBeTruthy();
+    expect(register).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByPlaceholderText('Digite sua senha'), {
       target: { value: 'senha-segura' },
@@ -301,7 +308,14 @@ describe('frontend authentication flows', () => {
     expect(screen.getByText('Informe sua nova senha.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Nova senha'), {
-      target: { value: 'segura123' },
+      target: { value: '12345678901' },
+    });
+    fireEvent.click(submit);
+    expect(screen.getByText('A nova senha deve ter pelo menos 12 caracteres.')).toBeTruthy();
+    expect(resetPassword).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Nova senha'), {
+      target: { value: 'segura123456' },
     });
     fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
       target: { value: 'diferente' },
@@ -311,14 +325,14 @@ describe('frontend authentication flows', () => {
     expect(resetPassword).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
-      target: { value: 'segura123' },
+      target: { value: 'segura123456' },
     });
     fireEvent.click(submit);
 
     await waitFor(() =>
       expect(resetPassword).toHaveBeenCalledWith({
         token: 'reset-token',
-        novaSenha: 'segura123',
+        novaSenha: 'segura123456',
       }),
     );
     expect(

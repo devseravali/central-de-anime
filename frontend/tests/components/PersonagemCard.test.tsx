@@ -3,9 +3,13 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PersonagemCard } from '../../src/components/anime/PersonagemCard/PersonagemCard';
+import placeholder from '../../src/assets/placeholder.jpg';
 import { renderApp } from '../fixtures/renderApp';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe('PersonagemCard', () => {
   it('exibe nome, imagem e papel dos dados e navega pelo ID recebido', () => {
@@ -43,7 +47,7 @@ describe('PersonagemCard', () => {
   it('usa placeholder quando não há imagem e atualiza o conteúdo quando as props mudam', () => {
     const { rerender } = renderApp(<PersonagemCard nome="Sem imagem" />);
     expect(screen.getByRole('img').getAttribute('src')).toBe(
-      '/placeholder/personagem.png',
+      placeholder,
     );
     expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
@@ -60,6 +64,16 @@ describe('PersonagemCard', () => {
         .getByRole('img', { name: 'Imagem de Novo nome' })
         .getAttribute('src'),
     ).toBe('https://cdn.example.test/nova.jpg');
+  });
+
+  it('resolve imagem relativa na API configurada e usa fallback quando falha', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test');
+    renderApp(<PersonagemCard nome="Akira" imagem="../images/akira.jpg" />);
+
+    const image = screen.getByRole('img', { name: 'Imagem de Akira' });
+    expect(image.getAttribute('src')).toBe('https://api.example.test/images/akira.jpg');
+    fireEvent.error(image);
+    expect(image.getAttribute('src')).toBe(placeholder);
   });
 
   it.each(['Enter', ' '])('sem ID, permite ação por teclado com %j', (key) => {
