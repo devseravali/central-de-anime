@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { usePersonagemDetailsData } from '../../hooks/UsePersonagemDetailsData/usePersonagemDetailsData';
+import placeholder from '../../assets/placeholder.jpg';
+import { applyImageFallback } from '../../utils/imageFallback';
 import {
     BioCard,
     BioText,
@@ -54,7 +56,7 @@ const toAbsoluteImage = (
     fallbackOrigin: string
 ): string => {
     if (!value) {
-        return '/placeholder/personagem.png';
+        return placeholder;
     }
 
     if (/^https?:\/\//i.test(value)) {
@@ -169,6 +171,7 @@ export const DetalhesPersonagens = () => {
                         <CharacterImage
                             src={portrait}
                             alt={`Imagem de ${nome}`}
+                            onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
                         />
                     </HeroImageWrap>
 
@@ -327,6 +330,7 @@ export const DetalhesPersonagens = () => {
                                                 backendOrigin
                                             )}
                                             alt={`Imagem de ${relatedName}`}
+                                            onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
                                         />
 
                                         <RelatedName>
