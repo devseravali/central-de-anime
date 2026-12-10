@@ -47,7 +47,10 @@ beforeEach(() => {
     refetch: vi.fn(),
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe('DetalhesAnime', () => {
   it.each([
@@ -118,12 +121,29 @@ describe('DetalhesAnime', () => {
         .getByRole('img', { name: 'Início da jornada' })
         .getAttribute('src'),
     ).toBe(placeholder);
+    expect(screen.getByRole('img', { name: 'Imagem de Akira' }).getAttribute('src'))
+      .toBe(placeholder);
     fireEvent.click(
       screen.getByRole('link', { name: 'Ver detalhes de Akira' }),
     );
     expect(screen.getByTestId('current-path').textContent).toBe(
       '/personagens/12',
     );
+  });
+
+  it('exibe imagens relativas dos personagens usando a API configurada', () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test');
+    vi.mocked(usePersonagens).mockReturnValue({
+      data: [{ id: 12, nome: 'Akira', imagem: '/images/akira.jpg' }],
+      loading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    renderDetails();
+
+    expect(screen.getByRole('img', { name: 'Imagem de Akira' }).getAttribute('src'))
+      .toBe('https://api.example.test/images/akira.jpg');
   });
 
   it('usa fallback no erro da imagem de episódio', () => {
