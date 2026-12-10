@@ -10,6 +10,7 @@ import type { Personagem } from '../../services/personagem.service';
 import type { AtualizaPerfilData } from '../../services/user.service';
 import { userService } from '../../services/user.service';
 import { getApiOrigin } from '../../utils/apiUrl';
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '../../utils/password';
 import {
     AvatarOptionButton,
     AvatarOptionImage,
@@ -244,8 +245,8 @@ export const EditarPerfil = () => {
         setFeedback(null);
         setFeedbackKind(null);
 
-        if (novaSenha && novaSenha.length < 6) {
-            setFeedback('A nova senha deve ter no mínimo 6 caracteres.');
+        if (novaSenha && !hasMinimumNewPasswordLength(novaSenha)) {
+            setFeedback(`A nova senha deve ter no mínimo ${MIN_NEW_PASSWORD_LENGTH} caracteres.`);
             setFeedbackKind('error');
             setSavingAvatar(false);
             return;
@@ -270,7 +271,7 @@ export const EditarPerfil = () => {
             payload.email = email.trim();
         }
 
-        if (novaSenha.trim()) {
+        if (novaSenha) {
             payload.senha = novaSenha;
         }
 
@@ -362,7 +363,7 @@ export const EditarPerfil = () => {
                                     type="password"
                                     value={novaSenha}
                                     onChange={(event) => setNovaSenha(event.target.value)}
-                                    placeholder="Mínimo de 6 caracteres"
+                                    placeholder={`Mínimo de ${MIN_NEW_PASSWORD_LENGTH} caracteres`}
                                 />
                             </div>
 

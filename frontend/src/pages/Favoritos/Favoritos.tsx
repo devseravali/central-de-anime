@@ -4,6 +4,8 @@ import { useFavoriteRatings } from '../../hooks/UseFavoriteRatings/useFavoriteRa
 import { useFavoriteData } from '../../hooks/UseFavoriteData/useFavoriteData';
 import { resolveAnimeCoverUrl } from '../../utils/animeCoverUrl';
 import { resolveApiMediaUrl } from '../../utils/mediaUrl';
+import { applyImageFallback } from '../../utils/imageFallback';
+import placeholder from '../../assets/placeholder-capa.jpg';
 import {
   ActionButton,
   ActionGroup,
@@ -64,12 +66,12 @@ type FavoriteItem = {
 const toAbsoluteImage = (
   value: string | null | undefined
 ): string => {
-  return resolveApiMediaUrl(value) ?? '/placeholder/capa-anime.png';
+  return resolveApiMediaUrl(value) ?? placeholder;
 };
 
 const toAnimeCoverImage = (
   value: string | null | undefined,
-): string => resolveAnimeCoverUrl(value) || '/placeholder/capa-anime.png';
+): string => resolveAnimeCoverUrl(value) || placeholder;
 
 export const Favoritos = () => {
   const {
@@ -398,7 +400,12 @@ export const Favoritos = () => {
           {filtered.map((item) => (
             <AnimeCard key={`${item.type}-${item.id}`}>
               <Cover>
-                <img src={item.imageUrl} alt={`Capa de ${item.title}`} loading="lazy" />
+                <img
+                  src={item.imageUrl}
+                  alt={`Capa de ${item.title}`}
+                  loading="lazy"
+                  onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
+                />
                 <Rating>
                   {item.rating === null ? '★ --' : `★ ${item.rating.toFixed(1)}`}
                 </Rating>
