@@ -92,7 +92,7 @@ describe('EditarPerfil', () => {
   });
 
   it.each([
-    ['curta', 'curta', 'A nova senha deve ter no mínimo 6 caracteres.'],
+    ['12345678901', '12345678901', 'A nova senha deve ter no mínimo 12 caracteres.'],
     ['senha-segura', 'diferente', 'A confirmação de senha não confere.'],
   ])(
     'valida senha antes de salvar: %s / %s',
@@ -120,8 +120,8 @@ describe('EditarPerfil', () => {
     await loaded();
     change('Nome', '  Novo nome  ');
     change('Email', '  novo@example.test  ');
-    change('Nova senha (opcional)', 'nova-segura');
-    change('Confirmar nova senha', 'nova-segura');
+    change('Nova senha (opcional)', 'nova-segura1');
+    change('Confirmar nova senha', 'nova-segura1');
     fireEvent.click(
       screen.getByRole('button', { name: 'Selecionar avatar de Akira' }),
     );
@@ -136,7 +136,7 @@ describe('EditarPerfil', () => {
       expect(userService.atualizarMeuPerfil).toHaveBeenCalledWith({
         nome: 'Novo nome',
         email: 'novo@example.test',
-        senha: 'nova-segura',
+        senha: 'nova-segura1',
         avatar: 'https://cdn.example.test/akira.jpg',
       }),
     );
