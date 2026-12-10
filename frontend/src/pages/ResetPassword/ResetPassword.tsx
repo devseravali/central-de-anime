@@ -5,6 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import { authService, type ResetPasswordData } from '../../services/auth.service';
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '../../utils/password';
 import {
     ActionLink,
     Actions,
@@ -84,12 +85,12 @@ export const ResetPassword = () => {
             return;
         }
 
-        if (novaSenha.length < 6) {
+        if (!hasMinimumNewPasswordLength(novaSenha)) {
             setSuccessMessage(null);
             setErrorMessage(null);
             setValidationError({
                 field: 'novaSenha',
-                message: 'A nova senha deve ter pelo menos 6 caracteres.',
+                message: `A nova senha deve ter pelo menos ${MIN_NEW_PASSWORD_LENGTH} caracteres.`,
             });
             return;
         }
@@ -170,7 +171,7 @@ export const ResetPassword = () => {
                                         setNovaSenha(event.target.value);
                                         clearFeedback();
                                     }}
-                                    placeholder="No mínimo 6 caracteres"
+                                    placeholder={`No mínimo ${MIN_NEW_PASSWORD_LENGTH} caracteres`}
                                     autoComplete="new-password"
                                     aria-invalid={
                                         validationError?.field === 'novaSenha'

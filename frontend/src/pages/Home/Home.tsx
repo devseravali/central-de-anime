@@ -64,8 +64,7 @@ import { resolveAnimeCoverUrl } from '../../utils/animeCoverUrl';
 import { resolveApiMediaUrl } from '../../utils/mediaUrl';
 import { applyImageFallback } from '../../utils/imageFallback';
 import animeCoverPlaceholder from '../../assets/placeholder-capa.jpg';
-
-const characterImagePlaceholder = '/placeholder/personagem.png';
+import characterImagePlaceholder from '../../assets/placeholder.jpg';
 
 export const Home = () => {
     const {

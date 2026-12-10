@@ -27,13 +27,15 @@ import {
 import { useAnimeRanking, usePersonagemRanking } from '../../hooks/UseRanking/useRanking.ts';
 import { resolveAnimeCoverUrl } from '../../utils/animeCoverUrl';
 import { resolveApiMediaUrl } from '../../utils/mediaUrl';
+import { applyImageFallback } from '../../utils/imageFallback';
+import placeholder from '../../assets/placeholder-capa.jpg';
 
 function toAnimeCoverImage(value: string | null | undefined): string {
-    return resolveAnimeCoverUrl(value) || '/placeholder/capa-anime.png';
+    return resolveAnimeCoverUrl(value) || placeholder;
 }
 
 function toAbsoluteImage(value: string | null | undefined): string {
-    return resolveApiMediaUrl(value) ?? '/placeholder/capa-anime.png';
+    return resolveApiMediaUrl(value) ?? placeholder;
 }
 
 export const Ranking = () => {
@@ -85,6 +87,7 @@ export const Ranking = () => {
                                             <RankingCover
                                                 src={toAnimeCoverImage(anime.capaUrl)}
                                                 alt={`Capa de ${anime.titulo}`}
+                                                onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
                                             />
 
                                             <RankingInfo>
@@ -137,6 +140,7 @@ export const Ranking = () => {
                                             <RankingCover
                                                 src={toAbsoluteImage(personagem.imagem)}
                                                 alt={`Imagem de ${personagem.nome}`}
+                                                onError={(event) => applyImageFallback(event.currentTarget, placeholder)}
                                             />
 
                                             <RankingInfo>
