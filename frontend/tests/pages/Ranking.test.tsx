@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Ranking } from '../../src/pages/Ranking/Ranking';
+import placeholder from '../../src/assets/placeholder-capa.jpg';
 import { api } from '../../src/services/api';
 import {
   createTestQueryClient,
@@ -24,7 +25,8 @@ describe('Ranking', () => {
       data: url === '/ranking/animes/top'
         ? titles.map((titulo, index) => ({
             id: index + 10, titulo, tipo: 'TV', ano: 2026,
-            capaUrl: null, totalFavoritos: 40 - index,
+            capaUrl: index === 0 ? '/images/ausente.jpg' : null,
+            totalFavoritos: 40 - index,
           }))
         : [{ id: 5, nome: 'Personagem', imagem: '', papel: null, totalFavoritos: 12 }],
     }));
@@ -36,6 +38,9 @@ describe('Ranking', () => {
     expect(within(podium).getAllByText(/º lugar/).map((item) => item.textContent))
       .toEqual(['1º lugar', '2º lugar', '3º lugar']);
     expect(first.getAttribute('href')).toBe('/animes/10');
+    const cover = within(first).getByRole('img');
+    fireEvent.error(cover);
+    expect(cover.getAttribute('src')).toBe(placeholder);
     expect(within(first).getByText(/40 favoritos/)).toBeTruthy();
     const fourth = screen.getByRole('link', { name: 'Ver detalhes de Beta' });
     expect(within(fourth).getByText('04')).toBeTruthy();
@@ -43,6 +48,7 @@ describe('Ranking', () => {
     const character = await screen.findByRole('link', { name: 'Ver detalhes de Personagem' });
     expect(within(character).getByText('1º lugar')).toBeTruthy();
     expect(character.getAttribute('href')).toBe('/personagens/5');
+    expect(within(character).getByRole('img').getAttribute('src')).toBe(placeholder);
   });
 
   it('mostra o estado vazio para respostas sem itens', async () => {
