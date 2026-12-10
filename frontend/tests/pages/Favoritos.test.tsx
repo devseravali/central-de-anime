@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Favoritos } from '../../src/pages/Favoritos/Favoritos';
+import placeholder from '../../src/assets/placeholder-capa.jpg';
 import { useFavoriteData } from '../../src/hooks/UseFavoriteData/useFavoriteData';
 import { useFavoriteRatings } from '../../src/hooks/UseFavoriteRatings/useFavoriteRatings';
 import { favoriteAnime } from '../fixtures/userData';
@@ -78,6 +79,9 @@ describe('Favoritos', () => {
     expect(screen.getByText('★ 8.5')).toBeTruthy();
     expect(screen.getByText('2 episodios')).toBeTruthy();
     expect(useFavoriteRatings).toHaveBeenLastCalledWith(7);
+    const cover = screen.getByRole('img', { name: `Capa de ${favoriteAnime.titulo}` });
+    fireEvent.error(cover);
+    expect(cover.getAttribute('src')).toBe(placeholder);
   });
 
   it('não apresenta falha de consulta como lista vazia e permite tentar novamente', () => {
@@ -138,6 +142,8 @@ describe('Favoritos', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Personagens/ }));
     expect(screen.getByRole('heading', { name: 'Akira' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Capa de Akira' }).getAttribute('src'))
+      .toBe(placeholder);
     expect(screen.queryByRole('heading', { name: 'Zeta' })).toBeNull();
   });
 
